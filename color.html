@@ -373,6 +373,7 @@ button,select{font:inherit;color:inherit}
     <div class="title-actions">
       <span class="seal">WCAG 2.2 · AA / AAA</span>
       <button class="btn btn--sm" type="button" id="share-link"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3.5-3.5a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3.5 3.5a4 4 0 0 0 5.7 5.7l1-1"/></svg>複製這組配色的連結</button>
+      <a class="btn btn--sm" id="to-kit" href="kit.html#c=E0522A"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 15l3-3 2 2 3-4 3 5"/></svg>用這組配色做分享卡</a>
       <button class="btn btn--sm" type="button" id="share-tool"><svg class="gi" viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5.5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="18.5" r="2.5"/><path d="M8.2 10.8l7.6-4.1M8.2 13.2l7.6 4.1"/></svg>分享這個工具</button>
     </div>
   </div>
@@ -502,7 +503,7 @@ button,select{font:inherit;color:inherit}
     <span class="stripe" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
     <div class="foot-row">
       <span><b>YFY LAB</b> · © 2026 葉俸瑜 YEH FENG-YU</span>
-      <nav class="foot-tools" aria-label="其他工具"><a href="image.html">圖片壓縮轉檔</a><a href="color.html" aria-current="page">配色與對比度</a><a href="weather.html">天氣預報</a></nav>
+      <nav class="foot-tools" aria-label="其他工具"><a href="image.html">圖片壓縮轉檔</a><a href="color.html" aria-current="page">配色與對比度</a><a href="weather.html">天氣預報</a><a href="kit.html">分享卡工坊</a></nav>
       <a class="back" href="./">← 回首頁</a>
     </div>
   </footer>
@@ -673,6 +674,7 @@ function render() {
   $('#hex').value = S.hex.slice(1); $('#pick').value = S.hex.toLowerCase();
   $('#hexbox').classList.remove('is-bad');
   $('#live-tx').textContent = S.hex;
+  $('#to-kit').href = 'kit.html#c=' + S.hex.slice(1);
   const [L, C, H] = P.lch;
   $('#base-meta').textContent = 'OKLCH ' + (L * 100).toFixed(1) + '% ' + C.toFixed(3) + ' ' + H.toFixed(0) + '° · BASE=' + P.anchor;
   $('#name').value = n;
@@ -835,6 +837,7 @@ $('#share-link').addEventListener('click', async () => {
   if (await copyText(url)) toast('已複製配色連結，朋友打開就是同一組顏色'); else toast(esc(url));
   track('share', { method: 'copy_link', content_type: 'palette', item_id: S.hex });
 });
+$('#to-kit').addEventListener('click', () => track('select_content', { content_type: 'tool_link', item_id: 'kit' }));
 $('#share-tool').addEventListener('click', async () => {
   const url = pageUrl(), data = { title: 'UI 配色與對比度測試器｜YFY Lab', text: '輸入一個主色，自動生成色階和輔助色，順便檢查文字對比度。', url };
   if (navigator.share) { try { await navigator.share(data); track('share', { method: 'web_share', content_type: 'tool', item_id: 'color' }); } catch (e) { /* cancelled */ } return; }

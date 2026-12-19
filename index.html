@@ -533,6 +533,7 @@ html.gl-on .fx-planet{display:none}
 .tool b em{font:400 9.5px/1 var(--f-display);font-style:normal;letter-spacing:.14em;color:var(--ink-2);text-transform:uppercase}
 .tool p{font-size:13px;line-height:1.6;color:var(--ink-2)}
 .chs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:16px}
+.chs--2{grid-template-columns:repeat(2,minmax(0,1fr))}
 .ch{position:relative;display:flex;flex-direction:column;gap:12px;min-width:0;padding:18px 18px 16px;border:1.5px solid var(--rule);border-radius:6px;background:var(--paper-2);transition:border-color .25s ease}
 .ch:hover{border-color:var(--ink)}
 .ch .ch-head .patch{width:56px;height:56px}
@@ -840,7 +841,10 @@ const PROFILE = {
       tags: ['OKLCH', 'WCAG', 'CSS 變數'] },
     { id: 'wx', ch: 'TL.03', url: 'weather.html', title: 'Weather', zh: '天氣預報', st: 'live', color: 2, patch: 'WX STATION · OPEN-METEO ·',
       d: '看台北或你所在地的現在天氣與 7 天預報，再依天氣給帶傘、穿搭、跑步、夜遊建議。',
-      tags: ['Open-Meteo', 'API', '定位'] }
+      tags: ['Open-Meteo', 'API', '定位'] },
+    { id: 'kit', ch: 'TL.04', url: 'kit.html', title: 'Repo Press', zh: '分享卡工坊', st: 'live', color: 4, patch: 'REPO PRESS · OG · SEO · AI ·',
+      d: '貼上 GitHub Repo 網址，AI 幫你寫標題和簡介，產生 1200×630 分享卡、三種 Favicon 與 SEO 標籤，一次打包上線。',
+      tags: ['Canvas', 'LLM', 'SEO'] }
   ]
 };
 
@@ -983,6 +987,7 @@ const PATCH_ICONS = {
   archive: '<path class="pt-ic" d="M37 45H58V61H37Z"/><path class="pt-ic" d="M42 40H63V56"/>',
   imgpress: '<path class="pt-icf" d="M36 40L48 50L36 60ZM64 40L52 50L64 60Z"/>',
   colorlab: '<path class="pt-icf" d="M50 37A13 13 0 0 0 50 63Z"/><path class="pt-ic" d="M50 37A13 13 0 0 1 50 63"/>',
+  kit: '<path class="pt-ic" d="M50 36L62 43V57L50 64L38 57V43Z"/><circle class="pt-icf" cx="50" cy="50" r="4.6"/>',
   wx: '<circle class="pt-ic" cx="50" cy="50" r="6.5"/><path class="pt-ic" d="M50 36V40M50 60V64M36 50H40M60 50H64M40.5 40.5L43 43M57 57L59.5 59.5M40.5 59.5L43 57M57 43L59.5 40.5"/>'
 };
 function patch(p, size) {
@@ -1180,7 +1185,7 @@ function renderApp() {
     /* 04 tools — 自己做的小工具，每個都是獨立網頁（image.html、color.html、weather.html） */
     '<section class="sheet" id="tools" aria-labelledby="h-tools"><span class="sheet-tab">SEC. 04 <span>工具</span></span>' + screws +
       secHead('tools', '04', 'Section 04 · Instruments', '工具箱', 'TOOLS', '自己會用的小工具，全部在瀏覽器裡執行，打開就能用。') +
-      '<div class="chs" id="tool-grid">' + PROFILE.tools.map(toolCard).join('') + '</div>' +
+      '<div class="chs chs--2" id="tool-grid">' + PROFILE.tools.map(toolCard).join('') + '</div>' +
     '</section>' +
 
     /* 05 contact */
