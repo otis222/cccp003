@@ -425,7 +425,7 @@ details.push[open] > summary{border-bottom:1.5px solid var(--ink)}
           <label class="repo-in"><span class="sr-only">GitHub Repo 網址或 owner/repo</span><input class="tx tx--mono" id="repo" type="text" placeholder="otis222/cccp003 或 GitHub 網址" spellcheck="false" autocapitalize="off" aria-describedby="imp-hint"></label>
           <button class="btn btn--solid" type="submit" id="imp-go">讀取</button>
         </form>
-        <p class="hint" id="imp-hint">不在 GitHub 上的網站？直接填下面的欄位就好（手動模式）。</p>
+        <p class="hint" id="imp-hint">不在 GitHub 上的網站？把上面清空再按「讀取」切到手動模式，然後填下面的欄位。</p>
         <div class="status" id="imp-status" role="status" aria-live="polite"></div>
         <div class="meta-chips" id="chips"></div>
 
@@ -878,7 +878,14 @@ function pageUrlFor(d) {
   }
   return d.html;
 }
+function manualMode() {
+  S.repo = ''; S.lang = ''; S.stars = null; S.topics = []; S.avatar = ''; S.keywords = []; RT.readme = ''; RT.avatarImg = null;
+  RT.cands = []; renderCands(); syncForm(); renderAll();
+  setStatus('imp', 'ok', '已切到<b>手動模式</b>：分享卡不會再顯示 Repo 資訊，直接填下面的欄位就好。');
+  setLive('ok', 'MANUAL'); track('kit_import', { source: 'manual', ok: true });
+}
 async function importRepo(raw) {
+  if (!String(raw || '').trim()) { manualMode(); return; }
   const p = parseRepo(raw), inp = $('#repo');
   if (!p) { inp.setAttribute('aria-invalid', 'true'); setStatus('imp', 'err', '看不懂這個網址。請貼上 <b>owner/repo</b> 或 GitHub 上的 Repo 網址。'); return; }
   inp.removeAttribute('aria-invalid');
@@ -904,17 +911,18 @@ async function importRepo(raw) {
         return;
       }
       const j = await r.json();
-      let readme = '';
+      let readme = '', rdNote = '';
       try {
         const rr2 = await timedFetch('https://api.github.com/repos/' + slug + '/readme', { headers: { Accept: 'application/vnd.github.raw+json' } }, 8000);
         if (rr2.ok) readme = cleanReadme(await rr2.text());
-      } catch (e) { readme = ''; }
+        else rdNote = rr2.status === 404 ? 'none' : 'fail';
+      } catch (e) { rdNote = 'fail'; }
       d = {
         at: Date.now(), full: j.full_name || slug, name: j.name || p.repo, desc: j.description || '', homepage: j.homepage || '', html: j.html_url || 'https://github.com/' + slug,
         pages: !!j.has_pages, owner: (j.owner && j.owner.login) || p.owner, avatar: (j.owner && j.owner.avatar_url) || '', lang: j.language || '',
-        stars: j.stargazers_count || 0, topics: (j.topics || []).slice(0, 8), branch: j.default_branch || 'main', readme, left: r.headers.get('x-ratelimit-remaining')
+        stars: j.stargazers_count || 0, topics: (j.topics || []).slice(0, 8), branch: j.default_branch || 'main', readme, rdNote, left: r.headers.get('x-ratelimit-remaining')
       };
-      store.set(ck, JSON.stringify(d));
+      if (d.rdNote !== 'fail') store.set(ck, JSON.stringify(d));
     } catch (e) {
       setStatus('imp', 'err', e.code === 'timeout' ? '等了 9 秒 GitHub 還沒回應，已經停止。可以再按一次讀取，或先手動填寫。' : '連不上 GitHub，請檢查網路，或先手動填寫下面的欄位。');
       setLive('err', 'OFFLINE'); track('kit_import', { source: 'github', ok: false, status: e.code });
@@ -928,7 +936,7 @@ async function importRepo(raw) {
   RT.readme = d.readme || ''; RT.cands = []; renderCands();
   loadAvatar(); syncForm(); renderAll();
   const left = from === 'cache' ? '（10 分鐘內讀過，這次用快取，沒有再發請求）' : (d.left != null ? '（本小時還能讀 ' + esc(d.left) + ' 次）' : '');
-  setStatus('imp', 'ok', '讀到 <b>' + esc(d.full) + '</b>' + left + '。' + (RT.readme ? 'README 前段已經交給 AI 文案助手。' : '這個 Repo 沒有 README，AI 只會參考簡介和 Topics。') + (d.desc ? '' : '它沒有簡介，記得補上或交給 AI。'));
+  setStatus('imp', 'ok', '讀到 <b>' + esc(d.full) + '</b>' + left + '。' + (RT.readme ? 'README 前段已經交給 AI 文案助手。' : d.rdNote === 'fail' ? 'README 這次沒讀到（可能是 GitHub 額度用完或連線不穩），AI 只會參考簡介和 Topics。' : '這個 Repo 沒有 README，AI 只會參考簡介和 Topics。') + (d.desc ? '' : '它沒有簡介，記得補上或交給 AI。'));
   setLive('ok', d.full.toUpperCase());
   track('kit_import', { source: from, ok: true });
 }
@@ -1107,6 +1115,13 @@ function drawCard(cv) {
   x.font = F_BODY(28); const dAll = desc ? wrap(x, desc, box.w) : [];
   let pick = null;
   for (const s of sizes) {
+    if (s < 60) break;
+    x.font = fontT(s); const ls = wrap(x, title, box.w);
+    if (ls.length !== 1) continue;
+    const room = Math.floor((limit - top - s * 1.16 - 22) / 40);
+    if (!desc || room >= Math.min(2, dAll.length)) { pick = { s, ls, room: desc ? Math.min(3, room) : 0 }; break; }
+  }
+  if (!pick) for (const s of sizes) {
     x.font = fontT(s); const ls = wrap(x, title, box.w);
     if (ls.length > 3) continue;
     const th = ls.length * s * 1.16, room = Math.floor((limit - top - th - 22) / 40);
@@ -1527,25 +1542,34 @@ async function callApi(msgs) {
 }
 function cut(s, n) { const a = Array.from(String(s || '').trim()); return a.length > n ? a.slice(0, n - 1).join('').trimEnd() + '…' : a.join(''); }
 function firstSentence(s) { const m = String(s || '').match(/^[\s\S]*?[。！？.!?](\s|$)/); return (m ? m[0] : String(s || '')).trim(); }
+const EMOJI_RE = /[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu;
+const tidy = v => String(v || '').replace(EMOJI_RE, '').replace(/\s*[\[(（【][^\])）】]*(?:NOTE|Note|note|注意|備註)[^\])）】]*[\])）】]/g, '').replace(/\s+/g, ' ').trim();
+const latinEnd = v => /[A-Za-z0-9)\]"']$/.test(v);
 function templateCands() {
-  const zh = S.ailang === 'zh', name = repoName() || S.title.trim() || (zh ? '這個專案' : 'This project');
-  const site = S.site.trim(), lang = S.lang, tps = S.topics.slice(0, 3).join(zh ? '、' : ', ');
-  const desc = S.desc.trim(), rd = firstSentence(RT.readme);
+  const zh = S.ailang === 'zh', rn = repoName(), ti = tidy(S.title);
+  const tiHead = ti.split(/\s*[｜|]\s*/)[0];
+  const name = rn && (!ti || ti.toLowerCase().indexOf(rn.toLowerCase()) >= 0) ? rn : (tiHead || rn || (zh ? '這個專案' : 'This project'));
+  const site = S.site.trim(), lang = S.lang, tps = S.topics.slice(0, 2).join(zh ? '、' : ', ');
+  const desc = tidy(S.desc), rd = tidy(firstSentence(RT.readme));
   const base = chars(desc) >= 15 ? desc : (chars(rd) >= 15 ? rd : desc || rd);
-  const end = s => (s && !/[。！？.!?]$/.test(s) ? s + (zh ? '。' : '.') : s);
-  const about = zh
+  const end = v => (v && !/[。！？.!?]$/.test(v) ? v + (zh && !latinEnd(v) ? '。' : '.') : v);
+  const cap = v => v.charAt(0).toUpperCase() + v.slice(1);
+  const about = !S.repo ? '' : zh
     ? name + ' 是' + (lang ? '用 ' + lang + ' 寫的' : '一個') + '開源專案' + (tps ? '，主題包含 ' + tps : '') + '。'
-    : name + ' is an open-source project' + (lang ? ' written in ' + lang : '') + (tps ? ', covering ' + tps : '') + '.';
-  const more = zh ? '原始碼與說明都放在 GitHub 上。' : ' Source code and docs are on GitHub.';
-  const join = (a, b) => (a && b ? end(a) + (zh ? '' : ' ') + b : a || b);
-  const fill = d => { d = end(d.trim()); if (chars(d) < 30 && d.indexOf(about) < 0) d = join(d, about); if (chars(d) < 30) d = join(d, more); return cut(d, 158); };
-  const t = s => { s = s.trim(); if (chars(s) < 8) s += zh ? '｜GitHub 開源專案' : ' | GitHub project'; return cut(s, 60); };
-  const clause = String(base || '').split(/[，,。.!！?？—:：]/).map(x => x.trim()).filter(x => chars(x) >= 4)[0] || name;
+    : cap(name) + ' is an open-source project' + (lang ? ' written in ' + lang : '') + (tps ? ', covering ' + tps : '') + '.';
+  const more = !S.repo ? (zh ? '更多內容請看網站。' : 'See the website for more.') : zh ? '原始碼與說明都放在 GitHub 上。' : 'Source code and docs are on GitHub.';
+  const join = (a, b) => (a && b ? end(a) + (zh && !latinEnd(end(a)) ? '' : ' ') + b : a || b);
+  const fill = d => { d = end(d.trim()); if (chars(d) < 30 && about && d.indexOf(about) < 0) d = join(d, about); if (chars(d) < 30) d = join(d, more); return cut(d, 158); };
+  const t = v => { v = v.trim(); if (chars(v) < 8) v += S.repo ? (zh ? '｜GitHub 開源專案' : ' | GitHub project') : (site ? (zh ? '｜' : ' | ') + site : ''); return cut(v, 60); };
+  const same = (a, b) => a.toLowerCase().replace(/[\s_-]+/g, '') === b.toLowerCase().replace(/[\s_-]+/g, '');
+  const clauses = String(base || '').split(/[，,。.!！?？—:：；;]/).map(v => v.trim()).filter(v => chars(v) >= 4 && !same(v, name));
+  const clause = clauses[0] || '';
+  const sep = zh ? '｜' : ' | ', colon = zh ? '：' : ': ';
   const alt = title => cut((zh ? '「' + title + '」的分享卡，' + TPL[S.tpl].zh + '版型' + (S.repo ? '，下方寫著 ' + S.repo : '') : 'Share card for "' + title + '"' + (S.repo ? ', showing ' + S.repo : '')), 120);
   const c = [
-    { title: t(name + (site && site !== name ? '｜' + site : '')), description: fill(base || about) },
-    { title: t(name + (zh ? '：' : ': ') + (tps || lang || (zh ? '開源專案' : 'open source'))), description: fill(base && base.indexOf(name) < 0 ? join(about, base) : about) },
-    { title: t(clause === name ? name : clause + (zh ? '｜' : ' | ') + name), description: fill(base || about) }
+    { title: t(name + (site && name.toLowerCase().indexOf(site.toLowerCase()) < 0 && chars(name + site) < 40 ? sep + site : '')), description: fill(base || about) },
+    { title: t(clause ? name + colon + clause : name + colon + (tps || lang || (zh ? '開源專案' : 'open source'))), description: fill(base && about && base.indexOf(name) < 0 ? join(about, base) : base || about) },
+    { title: t(clause ? clause + sep + name : (zh ? '認識 ' : 'Meet ') + name), description: fill(base || about) }
   ];
   return c.map(x => Object.assign(x, { alt: alt(x.title), keywords: S.topics.slice(0, 6).concat(lang ? [lang] : []).slice(0, 6) }));
 }
